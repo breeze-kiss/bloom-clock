@@ -6,6 +6,8 @@ A one-touch orbit timing arcade game. A seed circles a sleeping core; tap when i
 - Desktop keyboard/mouse and mobile touch are both supported.
 - High score, total runs, total blooms, selected palette and muted preference are saved locally.
 - Play by opening `bloom-clock.html` directly, or use the GitHub Pages entry `index.html`.
+- Online build: https://breeze-kiss.github.io/bloom-clock/
+- Source repository: https://github.com/breeze-kiss/bloom-clock
 
 ## Why this game for the one-week task
 

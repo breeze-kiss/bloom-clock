@@ -7,6 +7,8 @@
 - 运行平台：桌面浏览器、手机浏览器
 - 操作方式：鼠标点击、触屏点击、空格/回车；P 或 Esc 暂停
 - 技术形态：单个 HTML 文件，原生 HTML/CSS/Canvas/JavaScript，无外部依赖、无构建步骤、无网络请求
+- 在线试玩：https://breeze-kiss.github.io/bloom-clock/
+- 源码仓库：https://github.com/breeze-kiss/bloom-clock
 
 ## 一句话介绍
 
