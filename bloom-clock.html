@@ -1,0 +1,1743 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b16">
+  <meta name="description" content="Bloom Clock is a one-touch orbit timing arcade game. Tap when the seed meets the glowing arc, chain perfect blooms, and choose a new growth every five successes.">
+  <title>Bloom Clock — One-touch orbit arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='23' fill='none' stroke='%23ffd166' stroke-width='5' stroke-dasharray='82 63' transform='rotate(-90 32 32)'/%3E%3Ccircle cx='32' cy='9' r='6' fill='%23fff4d6'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #080b16;
+      --bg-2: #17203b;
+      --panel: rgba(14, 20, 39, .95);
+      --line: rgba(247, 241, 230, .14);
+      --text: #f7f1e6;
+      --muted: rgba(247, 241, 230, .66);
+      --faint: rgba(247, 241, 230, .42);
+      --accent: #ffd166;
+      --accent-2: #ff8fab;
+      --good: #8be7d0;
+      --danger: #ff5d73;
+      --shadow: 0 24px 80px rgba(0, 0, 0, .42);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    body {
+      color: var(--text);
+      font-family: "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button { font: inherit; }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 34%, var(--bg-2) 0%, var(--bg) 68%);
+    }
+
+    #game {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    #hud {
+      position: absolute;
+      z-index: 4;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: grid;
+      grid-template-columns: minmax(92px, 1fr) auto minmax(92px, 1fr);
+      align-items: start;
+      gap: 12px;
+      padding: calc(14px + env(safe-area-inset-top)) 16px 0;
+      pointer-events: none;
+    }
+
+    .hud-block { min-width: 0; }
+    .hud-right {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-label {
+      margin-bottom: 2px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+
+    #score {
+      font-size: clamp(28px, 6vw, 38px);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -.045em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #bestLine {
+      margin-top: 5px;
+      color: var(--faint);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    #comboPill, #shieldPill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 30px;
+      padding: 0 12px;
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      border-radius: 999px;
+      background: rgba(8, 11, 22, .58);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: .04em;
+      opacity: 0;
+      transform: translateY(-5px) scale(.96);
+      transition: opacity .18s ease, transform .18s ease;
+      white-space: nowrap;
+    }
+
+    #comboPill.is-visible, #shieldPill.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    #shieldPill {
+      color: var(--good);
+      border-color: color-mix(in srgb, var(--good) 42%, transparent);
+    }
+
+    #lives {
+      display: flex;
+      justify-content: flex-end;
+      gap: 4px;
+      min-height: 22px;
+      margin-top: 7px;
+    }
+
+    #lives svg {
+      width: 19px;
+      height: 19px;
+      filter: drop-shadow(0 3px 8px rgba(255, 93, 115, .22));
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(8, 11, 22, .58);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+
+    #pauseBtn { display: none; }
+    body[data-state="playing"] #pauseBtn { display: inline-flex; }
+
+    .icon-btn:hover, .btn:hover {
+      border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+    }
+
+    .icon-btn:active, .btn:active { transform: translateY(1px) scale(.99); }
+
+    .overlay {
+      position: absolute;
+      z-index: 10;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(circle at 50% 30%, rgba(23, 32, 59, .72), rgba(5, 7, 15, .88) 72%);
+      transition: opacity .22s ease, visibility .22s ease;
+      overflow-y: auto;
+    }
+
+    .overlay.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .panel {
+      width: min(560px, 100%);
+      margin: auto;
+      padding: clamp(24px, 5vw, 42px);
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .kicker {
+      margin: 0 0 12px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(58px, 15vw, 104px);
+      font-weight: 950;
+      line-height: .82;
+      letter-spacing: -.075em;
+    }
+
+    h1 .outline {
+      display: block;
+      color: transparent;
+      -webkit-text-stroke: 1.5px var(--text);
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: clamp(34px, 8vw, 52px);
+      font-weight: 950;
+      line-height: .95;
+      letter-spacing: -.055em;
+    }
+
+    .tagline {
+      max-width: 440px;
+      margin: 18px auto 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .how {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin: 24px 0;
+      text-align: left;
+    }
+
+    .how-card {
+      min-height: 142px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .035);
+    }
+
+    .step {
+      display: grid;
+      place-items: center;
+      width: 25px;
+      height: 25px;
+      margin-bottom: 10px;
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 950;
+    }
+
+    .how-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.48;
+    }
+
+    .how-card strong { color: var(--text); }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 50px;
+      padding: 0 24px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: .01em;
+      cursor: pointer;
+      transition: transform .16s ease, filter .16s ease, border-color .16s ease, background .16s ease;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #171208;
+      box-shadow: 0 12px 34px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+
+    .btn.primary:hover { filter: brightness(1.055); }
+
+    .btn.secondary {
+      border-color: var(--line);
+      background: rgba(255, 255, 255, .065);
+      color: var(--text);
+    }
+
+    .btn.secondary:hover { background: rgba(255, 255, 255, .1); }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 18px;
+      margin-top: 18px;
+      color: var(--faint);
+      font-size: 12px;
+    }
+
+    .meta-row b {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .palette-title {
+      margin: 24px 0 9px;
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .palette-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .swatch {
+      min-width: 0;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(255, 255, 255, .035);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease, background .15s ease;
+    }
+
+    .swatch:hover:not(:disabled) { transform: translateY(-1px); background: rgba(255,255,255,.07); }
+    .swatch.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, rgba(255,255,255,.04)); }
+    .swatch:disabled { cursor: not-allowed; opacity: .48; }
+
+    .swatch-dot {
+      display: block;
+      height: 17px;
+      margin-bottom: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--c1), var(--c2) 52%, var(--c3));
+    }
+
+    .swatch b, .swatch small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .swatch b { font-size: 11.5px; }
+    .swatch small { margin-top: 3px; color: var(--faint); font-size: 10px; }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 24px;
+      text-align: left;
+    }
+
+    .upgrade-card {
+      display: flex;
+      min-height: 208px;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .045);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease;
+    }
+
+    .upgrade-card:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+      background: color-mix(in srgb, var(--accent) 9%, rgba(255,255,255,.05));
+    }
+
+    .upgrade-icon {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      margin-bottom: 14px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--accent) 15%, transparent);
+      color: var(--accent);
+    }
+
+    .upgrade-icon svg { width: 23px; height: 23px; }
+    .upgrade-icon path, .upgrade-icon circle, .upgrade-icon polyline {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .upgrade-name {
+      margin-bottom: 7px;
+      font-size: 15px;
+      font-weight: 950;
+      letter-spacing: -.02em;
+    }
+
+    .upgrade-desc {
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .upgrade-level {
+      margin-top: auto;
+      padding-top: 14px;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 850;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin: 24px 0 4px;
+    }
+
+    .stat {
+      padding: 15px 12px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: rgba(255,255,255,.035);
+    }
+
+    .stat b {
+      display: block;
+      font-size: 25px;
+      line-height: 1;
+      letter-spacing: -.04em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 7px;
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 750;
+    }
+
+    #newRecord {
+      display: none;
+      margin: 16px auto 0;
+      width: fit-content;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 950;
+    }
+
+    #newRecord.is-visible { display: block; }
+
+    #unlockNote {
+      min-height: 18px;
+      margin: 12px 0 0;
+      color: var(--good);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    #hint {
+      position: absolute;
+      z-index: 3;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom));
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      padding: 10px 15px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(8, 11, 22, .64);
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.35;
+      text-align: center;
+      pointer-events: none;
+      transform: translateX(-50%);
+      transition: opacity .3s ease;
+    }
+
+    #hint.is-hidden { opacity: 0; }
+
+    #toast {
+      position: absolute;
+      z-index: 20;
+      left: 50%;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      max-width: calc(100vw - 32px);
+      padding: 11px 16px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(8, 11, 22, .92);
+      color: var(--text);
+      font-size: 13px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 8px);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    #toast.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    @media (max-width: 720px) {
+      .how { grid-template-columns: 1fr; }
+      .how-card {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: 10px;
+        align-items: start;
+        min-height: 0;
+        padding: 12px;
+      }
+      .step { margin: 0; }
+      .upgrade-grid { grid-template-columns: 1fr; }
+      .upgrade-card { min-height: 0; }
+      .upgrade-icon { margin-bottom: 10px; }
+      .upgrade-level { padding-top: 10px; }
+      .panel { border-radius: 24px; }
+    }
+
+    @media (max-width: 520px) {
+      #hud { padding-left: 12px; padding-right: 12px; gap: 6px; }
+      .icon-btn { padding: 0 11px; }
+      .palette-row { grid-template-columns: repeat(2, 1fr); }
+      .btn { width: 100%; }
+      .btn-row { width: 100%; }
+      .stat b { font-size: 22px; }
+      #hint { font-size: 11.5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
+<body data-state="menu">
+  <div id="app">
+    <canvas id="game" tabindex="-1" aria-label="Bloom Clock game board. Tap or press Space when the orbiting seed reaches the glowing arc."></canvas>
+
+    <div id="hud" aria-live="off">
+      <div class="hud-block">
+        <div class="hud-label">Score</div>
+        <div id="score">0</div>
+        <div id="bestLine">Best 0</div>
+        <div id="lives" aria-label="Lives"></div>
+      </div>
+
+      <div class="hud-center">
+        <div id="comboPill">0 chain</div>
+        <div id="shieldPill">Shield 0</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game">Pause</button>
+        <button id="muteBtn" class="icon-btn" type="button" aria-pressed="false">Sound on</button>
+      </div>
+    </div>
+
+    <div id="hint">Tap when the seed enters the light. The small clock ring is your time.</div>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <section id="startScreen" class="overlay" aria-labelledby="gameTitle">
+      <div class="panel">
+        <p class="kicker">One-touch orbit arcade</p>
+        <h1 id="gameTitle">Bloom<span class="outline">Clock</span></h1>
+        <p class="tagline">
+          A seed circles a sleeping core. In the exact moment it meets the light,
+          bloom a petal and keep the chain alive before the clock runs dry.
+        </p>
+
+        <div class="how">
+          <article class="how-card">
+            <span class="step">1</span>
+            <p><strong>Tap or press Space</strong> when the seed enters the glowing arc. The inner mark is a perfect hit.</p>
+          </article>
+          <article class="how-card">
+            <span class="step">2</span>
+            <p>Early taps break your chain. Let the timer expire and lose a seed; a shield can absorb the loss.</p>
+          </article>
+          <article class="how-card">
+            <span class="step">3</span>
+            <p>Every five blooms, choose one of three growth upgrades for the rest of the run.</p>
+          </article>
+        </div>
+
+        <div class="btn-row">
+          <button id="startBtn" class="btn primary" type="button">Begin orbit</button>
+        </div>
+
+        <div class="meta-row">
+          <span>Best <b id="startBest">0</b></span>
+          <span>Runs <b id="startRuns">0</b></span>
+          <span>Blooms <b id="startBlooms">0</b></span>
+        </div>
+
+        <div class="palette-title">Orbit palette</div>
+        <div id="paletteRow" class="palette-row" role="group" aria-label="Color palettes"></div>
+      </div>
+    </section>
+
+    <section id="upgradeScreen" class="overlay is-hidden" aria-labelledby="upgradeTitle">
+      <div class="panel">
+        <p class="kicker">Five blooms</p>
+        <h2 id="upgradeTitle">Choose a growth</h2>
+        <p class="tagline" style="margin-top:12px;">Each choice changes the rhythm of this run. Pick the upgrade that fits your current chain.</p>
+        <div id="upgradeGrid" class="upgrade-grid"></div>
+      </div>
+    </section>
+
+    <section id="pauseScreen" class="overlay is-hidden" aria-labelledby="pauseTitle">
+      <div class="panel">
+        <p class="kicker">Paused</p>
+        <h2 id="pauseTitle">The orbit waits</h2>
+        <p class="tagline">Your current chain and timer are frozen.</p>
+        <div class="btn-row">
+          <button id="resumeBtn" class="btn primary" type="button">Resume</button>
+          <button id="restartPauseBtn" class="btn secondary" type="button">Restart run</button>
+          <button id="menuPauseBtn" class="btn secondary" type="button">Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overScreen" class="overlay is-hidden" aria-labelledby="overTitle">
+      <div class="panel">
+        <p class="kicker">Run complete</p>
+        <h2 id="overTitle">The clock closed</h2>
+        <div id="newRecord">New personal best</div>
+        <p class="tagline" id="overScoreLine" style="margin-top:14px;"></p>
+
+        <div class="stat-grid">
+          <div class="stat"><b id="overBlooms">0</b><span>Blooms</span></div>
+          <div class="stat"><b id="overChain">0</b><span>Best chain</span></div>
+          <div class="stat"><b id="overBest">0</b><span>Best score</span></div>
+          <div class="stat"><b id="overRuns">0</b><span>Total runs</span></div>
+        </div>
+        <p id="unlockNote" aria-live="polite"></p>
+
+        <div class="btn-row">
+          <button id="retryBtn" class="btn primary" type="button">Bloom again</button>
+          <button id="menuOverBtn" class="btn secondary" type="button">Main menu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const TAU = Math.PI * 2;
+      const SAVE_KEY = 'bloom-clock.save.v1';
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const $ = (id) => document.getElementById(id);
+
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const normalizeAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      const angleDistance = (a, b) => Math.abs(normalizeAngle(a - b));
+      const formatNumber = (n) => Math.round(n).toLocaleString('en-US');
+
+      const PALETTES = {
+        moon: {
+          name: 'Moon', unlock: 0,
+          bg: '#080b16', bg2: '#17203b', accent: '#ffd166', accent2: '#ff8fab',
+          good: '#8be7d0', danger: '#ff5d73', text: '#f7f1e6', muted: 'rgba(247,241,230,.66)',
+          petals: ['#ff8fab', '#ffd166', '#8be7d0', '#b7a8ff']
+        },
+        ember: {
+          name: 'Ember', unlock: 250,
+          bg: '#160a09', bg2: '#3a1712', accent: '#ffb35c', accent2: '#ff6b5e',
+          good: '#ffd166', danger: '#ff4d6d', text: '#fff1df', muted: 'rgba(255,235,215,.66)',
+          petals: ['#ff6b5e', '#ffb35c', '#ffe08a', '#f28482']
+        },
+        aurora: {
+          name: 'Aurora', unlock: 700,
+          bg: '#061417', bg2: '#0d3438', accent: '#9ff5d8', accent2: '#8fb8ff',
+          good: '#7ef0c8', danger: '#ff7a9c', text: '#eafff9', muted: 'rgba(234,255,249,.66)',
+          petals: ['#7ef0c8', '#8fb8ff', '#c9a7ff', '#e8ffb0']
+        },
+        violet: {
+          name: 'Violet', unlock: 1400,
+          bg: '#100819', bg2: '#2b1644', accent: '#e4b7ff', accent2: '#ff9ed8',
+          good: '#a7f3d0', danger: '#ff6b8a', text: '#fbf0ff', muted: 'rgba(251,240,255,.66)',
+          petals: ['#e4b7ff', '#ff9ed8', '#a7f3d0', '#ffd98a']
+        }
+      };
+
+      const UPGRADES = [
+        {
+          id: 'width', name: 'Wider Light', max: 4,
+          description: 'The glowing arc becomes 16% wider.',
+          icon: '<circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16"></path>'
+        },
+        {
+          id: 'slow', name: 'Slow Orbit', max: 4,
+          description: 'Seed speed is reduced by 8%.',
+          icon: '<path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v5h-5"></path>'
+        },
+        {
+          id: 'score', name: 'Golden Nectar', max: 5,
+          description: 'All score gains increase by 20%.',
+          icon: '<path d="M12 3l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"></path>'
+        },
+        {
+          id: 'life', name: 'Extra Seed', max: 2,
+          description: 'Gain one additional life. Maximum lives increase.',
+          icon: '<path d="M12 20s-7-4.4-9.2-8.6C1.2 8.4 2.8 5 6.1 5c2 0 3.3 1.1 3.9 2.1C10.6 6.1 11.9 5 13.9 5c3.3 0 4.9 3.4 3.3 6.4C19 15.6 12 20 12 20z"></path>'
+        },
+        {
+          id: 'shield', name: 'Bark Shield', max: 2,
+          description: 'Gain one shield that absorbs a missed timer.',
+          icon: '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"></path><path d="M9 12l2 2 4-4"></path>'
+        },
+        {
+          id: 'combo', name: 'Resonance', max: 4,
+          description: 'Each chain step adds 0.8% more score.',
+          icon: '<path d="M4 12h3l2-6 4 12 2-6h5"></path>'
+        }
+      ];
+
+      const defaultSave = {
+        best: 0,
+        runs: 0,
+        totalBlooms: 0,
+        selected: 'moon',
+        unlocked: ['moon'],
+        muted: false
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return { ...defaultSave };
+          const parsed = JSON.parse(raw);
+          return {
+            ...defaultSave,
+            ...parsed,
+            unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length ? parsed.unlocked : ['moon']
+          };
+        } catch (error) {
+          return { ...defaultSave };
+        }
+      }
+
+      let save = loadSave();
+
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch (error) {
+          // Private mode or storage quota: the current run still works.
+        }
+      }
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const audio = {
+        ctx: null,
+        master: null,
+        ensure() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return;
+          }
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          this.ctx = new AudioContextClass();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = save.muted ? 0 : 0.32;
+          this.master.connect(this.ctx.destination);
+        },
+        setMuted(muted) {
+          if (!this.ctx || !this.master) return;
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setValueAtTime(this.master.gain.value, now);
+          this.master.gain.linearRampToValueAtTime(muted ? 0 : 0.32, now + 0.04);
+        },
+        tone(freq, duration = 0.1, type = 'sine', volume = 0.08, slide = 0, delay = 0) {
+          if (!this.ctx || save.muted) return;
+          const start = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, start);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(35, freq + slide), start + duration);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(start);
+          osc.stop(start + duration + 0.03);
+        },
+        hit(perfect) {
+          if (perfect) {
+            this.tone(740, 0.09, 'triangle', 0.09, 180);
+            this.tone(1110, 0.12, 'sine', 0.055, 90, 0.045);
+          } else {
+            this.tone(520, 0.08, 'triangle', 0.075, 90);
+          }
+        },
+        offBeat() {
+          this.tone(210, 0.1, 'square', 0.035, -55);
+        },
+        miss() {
+          this.tone(185, 0.22, 'sawtooth', 0.055, -95);
+          this.tone(92, 0.28, 'triangle', 0.06, -28, 0.035);
+        },
+        shield() {
+          this.tone(390, 0.12, 'sine', 0.07, 210);
+          this.tone(780, 0.16, 'triangle', 0.045, 120, 0.06);
+        },
+        upgrade() {
+          [440, 554, 659, 880].forEach((freq, i) => this.tone(freq, 0.13, 'triangle', 0.06, 20, i * 0.065));
+        },
+        over() {
+          [330, 262, 196, 131].forEach((freq, i) => this.tone(freq, 0.22, 'triangle', 0.065, -18, i * 0.11));
+        }
+      };
+
+      const game = {
+        state: 'menu',
+        time: 0,
+        angle: -Math.PI / 2,
+        target: 0,
+        targetLeft: 3,
+        targetTotal: 3,
+        speed: 1.22,
+        width: 0.78,
+        blooms: 0,
+        score: 0,
+        combo: 0,
+        maxCombo: 0,
+        lives: 3,
+        shields: 0,
+        upgrades: { width: 0, slow: 0, score: 0, life: 0, shield: 0, combo: 0 },
+        petals: [],
+        particles: [],
+        ripples: [],
+        floats: [],
+        trail: [],
+        shake: 0,
+        flash: 0,
+        flashColor: '#ff5d73',
+        ending: 0,
+        hintHidden: false,
+        newBest: false
+      };
+
+      let W = 0;
+      let H = 0;
+      let cx = 0;
+      let cy = 0;
+      let radius = 180;
+      let bgGradient = null;
+      let vignette = null;
+      let stars = [];
+      let toastTimer = 0;
+
+      function palette() {
+        return PALETTES[save.selected] || PALETTES.moon;
+      }
+
+      function applyTheme() {
+        const p = palette();
+        const root = document.documentElement;
+        root.style.setProperty('--bg', p.bg);
+        root.style.setProperty('--bg-2', p.bg2);
+        root.style.setProperty('--accent', p.accent);
+        root.style.setProperty('--accent-2', p.accent2);
+        root.style.setProperty('--good', p.good);
+        root.style.setProperty('--danger', p.danger);
+        root.style.setProperty('--text', p.text);
+        root.style.setProperty('--muted', p.muted);
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', p.bg);
+      }
+
+      function renderPalettes() {
+        const row = $('paletteRow');
+        row.innerHTML = Object.entries(PALETTES).map(([id, p]) => {
+          const locked = !save.unlocked.includes(id);
+          const selected = save.selected === id;
+          const label = locked ? `Best ${formatNumber(p.unlock)}` : (selected ? 'Selected' : 'Available');
+          return `
+            <button class="swatch${selected ? ' is-selected' : ''}" type="button"
+              data-palette="${id}" ${locked ? 'disabled' : ''}
+              aria-pressed="${selected}" aria-label="${p.name} palette${locked ? `, unlocked at ${p.unlock} points` : ''}">
+              <span class="swatch-dot" style="--c1:${p.petals[0]};--c2:${p.petals[1]};--c3:${p.petals[2]}"></span>
+              <b>${p.name}</b>
+              <small>${label}</small>
+            </button>`;
+        }).join('');
+      }
+
+      function showToast(message) {
+        const toast = $('toast');
+        toast.textContent = message;
+        toast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2100);
+      }
+
+      function updateMuteButton() {
+        const btn = $('muteBtn');
+        btn.textContent = save.muted ? 'Sound off' : 'Sound on';
+        btn.setAttribute('aria-pressed', String(save.muted));
+      }
+
+      function currentSpeed() {
+        const ramp = Math.min(1.28, game.blooms * 0.032);
+        return (1.22 + ramp) * Math.pow(0.92, game.upgrades.slow);
+      }
+
+      function currentWidth() {
+        const shrink = Math.min(0.36, game.blooms * 0.0065);
+        return Math.max(0.42, 0.78 - shrink) * Math.pow(1.16, game.upgrades.width);
+      }
+
+      function targetDistance() {
+        const distance = normalizeAngle(game.target - game.angle);
+        return Math.abs(distance) < 0.001 ? TAU : distance > 0 ? distance : distance + TAU;
+      }
+
+      function chooseTarget() {
+        const distance = rand(1.85, Math.min(4.35, TAU - 1.85));
+        game.target = normalizeAngle(game.angle + distance);
+        const travel = distance / currentSpeed();
+        game.targetTotal = clamp(travel + 0.82, 1.75, 4.55);
+        game.targetLeft = game.targetTotal;
+      }
+
+      function resetRun() {
+        Object.assign(game, {
+          time: 0,
+          angle: -Math.PI / 2,
+          blooms: 0,
+          score: 0,
+          combo: 0,
+          maxCombo: 0,
+          lives: 3,
+          shields: 0,
+          petals: [],
+          particles: [],
+          ripples: [],
+          floats: [],
+          trail: [],
+          shake: 0,
+          flash: 0,
+          ending: 0,
+          hintHidden: false,
+          newBest: false,
+          upgrades: { width: 0, slow: 0, score: 0, life: 0, shield: 0, combo: 0 }
+        });
+        game.speed = currentSpeed();
+        game.width = currentWidth();
+        chooseTarget();
+        updateHud();
+        $('hint').classList.remove('is-hidden');
+      }
+
+      function updateHud() {
+        $('score').textContent = formatNumber(game.score);
+        $('bestLine').textContent = `Best ${formatNumber(save.best)}`;
+        $('comboPill').textContent = `${game.combo} chain`;
+        $('comboPill').classList.toggle('is-visible', game.combo >= 2);
+        $('shieldPill').textContent = `Shield ${game.shields}`;
+        $('shieldPill').classList.toggle('is-visible', game.shields > 0);
+
+        const hearts = Array.from({ length: Math.max(0, game.lives) }, () => `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20s-7-4.4-9.2-8.6C1.2 8.4 2.8 5 6.1 5c2 0 3.3 1.1 3.9 2.1C10.6 6.1 11.9 5 13.9 5c3.3 0 4.9 3.4 3.3 6.4C19 15.6 12 20 12 20z"
+              fill="var(--danger)" stroke="var(--danger)" stroke-width="1.7" stroke-linejoin="round"></path>
+          </svg>`).join('');
+        $('lives').innerHTML = hearts;
+        $('lives').setAttribute('aria-label', `${game.lives} lives remaining`);
+      }
+
+      function addFloat(text, x, y, color, size = 18) {
+        game.floats.push({ text, x, y, color, size, life: 0.85, max: 0.85 });
+      }
+
+      function addBurst(x, y, color, count = 18) {
+        const amount = reducedMotion ? Math.ceil(count * 0.45) : count;
+        for (let i = 0; i < amount; i++) {
+          const angle = rand(0, TAU);
+          const speed = rand(45, 175);
+          game.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: rand(0.35, 0.78),
+            max: 0.78,
+            size: rand(1.8, 4.2),
+            color
+          });
+        }
+      }
+
+      function addRipple(x, y, color) {
+        game.ripples.push({ x, y, life: 0.48, max: 0.48, color });
+      }
+
+      function targetPosition() {
+        return {
+          x: cx + Math.cos(game.target) * radius,
+          y: cy + Math.sin(game.target) * radius
+        };
+      }
+
+      function registerHit(distance) {
+        const perfect = distance <= currentWidth() * 0.175;
+        game.combo += 1;
+        game.maxCombo = Math.max(game.maxCombo, game.combo);
+
+        const chainFactor = 1 + Math.min(game.combo - 1, 25) * (0.04 + game.upgrades.combo * 0.008);
+        const base = perfect ? 20 : 10;
+        const gain = Math.round(base * chainFactor * (1 + game.upgrades.score * 0.2));
+        game.score += gain;
+        game.blooms += 1;
+
+        const pos = targetPosition();
+        const p = palette();
+        const color = perfect ? p.accent : p.good;
+        game.petals.push({ angle: game.target, born: game.time, perfect });
+        addBurst(pos.x, pos.y, color, perfect ? 24 : 14);
+        addRipple(pos.x, pos.y, color);
+        addFloat(perfect ? `PERFECT +${gain}` : `+${gain}`, pos.x, pos.y - 28, color, perfect ? 19 : 16);
+        game.shake = Math.max(game.shake, perfect ? 4.2 : 2.2);
+        audio.hit(perfect);
+
+        if (!game.hintHidden) {
+          game.hintHidden = true;
+          $('hint').classList.add('is-hidden');
+        }
+
+        chooseTarget();
+        updateHud();
+
+        if (game.blooms % 5 === 0) {
+          openUpgrade();
+        }
+      }
+
+      function registerOffBeat() {
+        if (game.combo > 0) {
+          const pos = targetPosition();
+          addFloat('OFF BEAT', pos.x, pos.y - 24, palette().danger, 14);
+        }
+        game.combo = 0;
+        game.shake = Math.max(game.shake, 2.4);
+        audio.offBeat();
+        updateHud();
+      }
+
+      function registerTimeout() {
+        if (game.shields > 0) {
+          game.shields -= 1;
+          game.flash = 0.22;
+          game.flashColor = palette().good;
+          const pos = targetPosition();
+          addRipple(pos.x, pos.y, palette().good);
+          addFloat('SHIELD', pos.x, pos.y - 28, palette().good, 17);
+          audio.shield();
+          chooseTarget();
+          updateHud();
+          return;
+        }
+
+        game.lives -= 1;
+        game.combo = 0;
+        game.flash = 0.38;
+        game.flashColor = palette().danger;
+        game.shake = 8;
+        audio.miss();
+        updateHud();
+
+        if (game.lives <= 0) {
+          beginDeath();
+        } else {
+          chooseTarget();
+        }
+      }
+
+      function handleTap() {
+        if (game.state !== 'playing') return;
+        audio.ensure();
+
+        const distance = angleDistance(game.angle, game.target);
+        if (distance <= currentWidth() / 2) {
+          registerHit(distance);
+        } else {
+          registerOffBeat();
+        }
+      }
+
+      function beginDeath() {
+        setState('dying');
+        game.ending = 0.95;
+        game.flash = 0.5;
+        game.shake = 12;
+        const p = palette();
+        addBurst(cx + Math.cos(game.angle) * radius, cy + Math.sin(game.angle) * radius, p.danger, 42);
+        audio.over();
+      }
+
+      function finishGameOver() {
+        setState('over');
+        save.runs += 1;
+        save.totalBlooms += game.blooms;
+        game.newBest = game.score > save.best;
+        if (game.newBest) save.best = game.score;
+
+        const newlyUnlocked = Object.entries(PALETTES)
+          .filter(([id, p]) => game.score >= p.unlock && !save.unlocked.includes(id))
+          .map(([id]) => id);
+        newlyUnlocked.forEach((id) => save.unlocked.push(id));
+        persistSave();
+        renderPalettes();
+
+        $('overTitle').textContent = game.newBest ? 'A new orbit record' : 'The clock closed';
+        $('overScoreLine').innerHTML = `Score <strong style="color:var(--text);font-size:20px;">${formatNumber(game.score)}</strong>`;
+        $('overBlooms').textContent = formatNumber(game.blooms);
+        $('overChain').textContent = formatNumber(game.maxCombo);
+        $('overBest').textContent = formatNumber(save.best);
+        $('overRuns').textContent = formatNumber(save.runs);
+        $('newRecord').classList.toggle('is-visible', game.newBest);
+        $('unlockNote').textContent = newlyUnlocked.length
+          ? `Palette unlocked: ${newlyUnlocked.map((id) => PALETTES[id].name).join(', ')}`
+          : '';
+
+        showOverlay('overScreen');
+      }
+
+      function availableUpgrades() {
+        return UPGRADES.filter((u) => game.upgrades[u.id] < u.max);
+      }
+
+      function shuffle(items) {
+        const copy = items.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function openUpgrade() {
+        setState('upgrade');
+        const choices = shuffle(availableUpgrades()).slice(0, 3);
+
+        while (choices.length < 3) {
+          choices.push({
+            id: 'bonus',
+            name: 'Star Dust',
+            max: Infinity,
+            description: 'No growth is available right now, so collect 250 bonus points.',
+            icon: '<path d="M12 3l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"></path>',
+            bonus: true
+          });
+        }
+
+        $('upgradeGrid').innerHTML = choices.map((u, index) => {
+          const level = u.bonus ? 'Instant reward' : `Level ${game.upgrades[u.id]} → ${game.upgrades[u.id] + 1}`;
+          return `
+            <button class="upgrade-card" type="button" data-upgrade="${u.id}" data-index="${index}">
+              <span class="upgrade-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${u.icon}</svg></span>
+              <span class="upgrade-name">${u.name}</span>
+              <span class="upgrade-desc">${u.description}</span>
+              <span class="upgrade-level">${level}</span>
+            </button>`;
+        }).join('');
+
+        showOverlay('upgradeScreen');
+        const first = $('upgradeGrid').querySelector('button');
+        if (first) first.focus({ preventScroll: true });
+      }
+
+      function chooseUpgrade(id) {
+        if (game.state !== 'upgrade') return;
+        audio.ensure();
+        audio.upgrade();
+
+        if (id === 'bonus') {
+          game.score += 250;
+        } else if (game.upgrades[id] !== undefined) {
+          game.upgrades[id] += 1;
+          if (id === 'life') game.lives += 1;
+          if (id === 'shield') game.shields += 1;
+        }
+
+        game.speed = currentSpeed();
+        game.width = currentWidth();
+        updateHud();
+        setState('playing');
+        hideOverlays();
+        canvas.focus({ preventScroll: true });
+      }
+
+      function setState(state) {
+        game.state = state;
+        document.body.dataset.state = state;
+      }
+
+      function showOverlay(id) {
+        ['startScreen', 'upgradeScreen', 'pauseScreen', 'overScreen'].forEach((screenId) => {
+          $(screenId).classList.toggle('is-hidden', screenId !== id);
+        });
+      }
+
+      function hideOverlays() {
+        ['startScreen', 'upgradeScreen', 'pauseScreen', 'overScreen'].forEach((id) => {
+          $(id).classList.add('is-hidden');
+        });
+      }
+
+      function startRun() {
+        audio.ensure();
+        resetRun();
+        setState('playing');
+        hideOverlays();
+        canvas.focus({ preventScroll: true });
+      }
+
+      function pauseGame() {
+        if (game.state !== 'playing') return;
+        setState('paused');
+        showOverlay('pauseScreen');
+      }
+
+      function resumeGame() {
+        if (game.state !== 'paused') return;
+        setState('playing');
+        hideOverlays();
+        canvas.focus({ preventScroll: true });
+      }
+
+      function goMenu() {
+        resetRun();
+        setState('menu');
+        $('startBest').textContent = formatNumber(save.best);
+        $('startRuns').textContent = formatNumber(save.runs);
+        $('startBlooms').textContent = formatNumber(save.totalBlooms);
+        showOverlay('startScreen');
+      }
+
+      function updateEffects(dt) {
+        game.shake = Math.max(0, game.shake - dt * 28);
+        game.flash = Math.max(0, game.flash - dt * 1.65);
+
+        for (const p of game.particles) {
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.pow(0.985, dt * 60);
+          p.vy = p.vy * Math.pow(0.985, dt * 60) + 28 * dt;
+        }
+        game.particles = game.particles.filter((p) => p.life > 0);
+
+        for (const r of game.ripples) r.life -= dt;
+        game.ripples = game.ripples.filter((r) => r.life > 0);
+
+        for (const f of game.floats) {
+          f.life -= dt;
+          f.y -= 30 * dt;
+        }
+        game.floats = game.floats.filter((f) => f.life > 0);
+
+        for (const t of game.trail) t.life -= dt;
+        game.trail = game.trail.filter((t) => t.life > 0);
+      }
+
+      function update(dt) {
+        const active = game.state === 'playing' || game.state === 'dying';
+        const menuOrActive = game.state === 'menu' || active;
+
+        if (menuOrActive) {
+          game.time += dt;
+          const speed = game.state === 'menu' ? 0.42 : currentSpeed() * (game.state === 'dying' ? 0.18 : 1);
+          game.angle += speed * dt;
+          game.trail.push({ x: cx + Math.cos(game.angle) * radius, y: cy + Math.sin(game.angle) * radius, life: 0.34 });
+          if (game.trail.length > 28) game.trail.shift();
+        }
+
+        if (game.state === 'playing') {
+          game.targetLeft -= dt;
+          if (game.targetLeft <= 0) {
+            game.targetLeft = 0;
+            registerTimeout();
+          }
+        }
+
+        if (game.state === 'dying') {
+          game.ending -= dt;
+          if (game.ending <= 0) finishGameOver();
+        }
+
+        if (game.state !== 'paused' && game.state !== 'upgrade') updateEffects(dt);
+      }
+
+      function drawBackground(p) {
+        ctx.fillStyle = bgGradient;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        for (const star of stars) {
+          const alpha = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(game.time * 0.55 + star.phase));
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.text;
+          ctx.beginPath();
+          ctx.arc(star.x * W, star.y * H, star.r, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawOrbit(p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        ctx.strokeStyle = 'rgba(247,241,230,.10)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, TAU);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(247,241,230,.045)';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.72, 0, TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.46, 0, TAU);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawPetals(p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (const petal of game.petals) {
+          const age = game.time - petal.born;
+          const grow = reducedMotion ? 1 : clamp(age / 0.34, 0, 1);
+          const eased = 1 - Math.pow(1 - grow, 3);
+          const scale = 0.25 + eased * 0.75;
+          const colorIndex = ((Math.floor(petal.angle) % p.petals.length) + p.petals.length) % p.petals.length;
+          const color = p.petals[colorIndex] || p.accent2;
+
+          ctx.save();
+          ctx.rotate(petal.angle);
+          ctx.globalAlpha = 0.78;
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = petal.perfect ? 16 : 8;
+          ctx.beginPath();
+          ctx.ellipse(0, -radius - 13 * scale, 6.5 * scale, 14 * scale, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawTarget(p) {
+        if (game.state === 'over') return;
+        const half = currentWidth() / 2;
+        const ratio = clamp(game.targetLeft / game.targetTotal, 0, 1);
+        const urgent = ratio < 0.27;
+        const arcColor = urgent ? p.danger : p.accent;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.lineCap = 'round';
+
+        ctx.strokeStyle = 'rgba(247,241,230,.10)';
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, game.target - half, game.target + half);
+        ctx.stroke();
+
+        ctx.shadowColor = arcColor;
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = arcColor;
+        ctx.globalAlpha = urgent ? 0.72 + 0.28 * Math.sin(game.time * 11) : 0.92;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, game.target - half, game.target + half);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 0.78;
+        ctx.strokeStyle = p.text;
+        ctx.lineWidth = 2.4;
+        const perfectHalf = half * 0.35;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, game.target - perfectHalf, game.target + perfectHalf);
+        ctx.stroke();
+
+        const tx = Math.cos(game.target) * radius;
+        const ty = Math.sin(game.target) * radius;
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = urgent ? p.danger : p.good;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 21, 0, TAU);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(tx, ty, 21, -Math.PI / 2, -Math.PI / 2 + TAU * ratio);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawCore(p) {
+        const pulse = 1 + Math.sin(game.time * 2.2) * 0.035;
+        const coreRadius = radius * 0.25 * pulse;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        const gradient = ctx.createRadialGradient(0, 0, 2, 0, 0, coreRadius * 1.8);
+        gradient.addColorStop(0, p.text);
+        gradient.addColorStop(0.28, p.accent);
+        gradient.addColorStop(0.62, 'rgba(255,209,102,.16)');
+        gradient.addColorStop(1, 'rgba(255,209,102,0)');
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(0, 0, coreRadius * 1.8, 0, TAU);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,.86)';
+        ctx.beginPath();
+        ctx.arc(0, 0, coreRadius * 0.34, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawTrailAndSeed(p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        for (const point of game.trail) {
+          const alpha = clamp(point.life / 0.34, 0, 1) * 0.34;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.accent2;
+          ctx.beginPath();
+          ctx.arc(point.x - cx, point.y - cy, 2.5 + alpha * 5, 0, TAU);
+          ctx.fill();
+        }
+
+        const x = Math.cos(game.angle) * radius;
+        const y = Math.sin(game.angle) * radius;
+
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = p.accent;
+        ctx.beginPath();
+        ctx.arc(x, y, 20, 0, TAU);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.shadowColor = p.text;
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = p.text;
+        ctx.beginPath();
+        ctx.arc(x, y, 7.5, 0, TAU);
+        ctx.fill();
+
+        if (game.shields > 0) {
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = p.good;
+          ctx.globalAlpha = 0.82;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x, y, 14 + Math.sin(game.time * 4) * 1.5, 0, TAU);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawEffects() {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        for (const ripple of game.ripples) {
+          const progress = 1 - ripple.life / ripple.max;
+          ctx.globalAlpha = (1 - progress) * 0.65;
+          ctx.strokeStyle = ripple.color;
+          ctx.lineWidth = 3 * (1 - progress) + 1;
+          ctx.beginPath();
+          ctx.arc(ripple.x - cx, ripple.y - cy, 10 + progress * 54, 0, TAU);
+          ctx.stroke();
+        }
+
+        for (const particle of game.particles) {
+          ctx.globalAlpha = clamp(particle.life / particle.max, 0, 1);
+          ctx.fillStyle = particle.color;
+          ctx.beginPath();
+          ctx.arc(particle.x - cx, particle.y - cy, particle.size, 0, TAU);
+          ctx.fill();
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const float of game.floats) {
+          ctx.globalAlpha = clamp(float.life / float.max, 0, 1);
+          ctx.fillStyle = float.color;
+          ctx.font = `900 ${float.size}px "Avenir Next", "Segoe UI", sans-serif`;
+          ctx.fillText(float.text, float.x - cx, float.y - cy);
+        }
+
+        ctx.restore();
+      }
+
+      function render() {
+        const p = palette();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        drawBackground(p);
+
+        ctx.save();
+        if (game.shake > 0 && !reducedMotion) {
+          ctx.translate(rand(-game.shake, game.shake), rand(-game.shake, game.shake));
+        }
+
+        drawOrbit(p);
+        drawPetals(p);
+        drawTarget(p);
+        drawCore(p);
+        drawTrailAndSeed(p);
+        drawEffects();
+        ctx.restore();
+
+        if (game.flash > 0) {
+          ctx.globalAlpha = game.flash * 0.42;
+          ctx.fillStyle = game.flashColor;
+          ctx.fillRect(0, 0, W, H);
+          ctx.globalAlpha = 1;
+        }
+
+        if (vignette) {
+          ctx.fillStyle = vignette;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      let dpr = 1;
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        W = Math.max(1, rect.width);
+        H = Math.max(1, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        cx = W / 2;
+        cy = H * 0.52;
+        radius = clamp(Math.min(W, H) * 0.31, 108, 228);
+
+        bgGradient = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.76);
+        bgGradient.addColorStop(0, palette().bg2);
+        bgGradient.addColorStop(0.62, palette().bg);
+        bgGradient.addColorStop(1, '#04060d');
+
+        vignette = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.28, cx, cy, Math.max(W, H) * 0.72);
+        vignette.addColorStop(0, 'rgba(0,0,0,0)');
+        vignette.addColorStop(0.72, 'rgba(0,0,0,0.08)');
+        vignette.addColorStop(1, 'rgba(0,0,0,0.42)');
+
+        stars = Array.from({ length: Math.round(clamp(W * H / 15000, 38, 90)) }, () => ({
+          x: Math.random(),
+          y: Math.random(),
+          r: rand(0.45, 1.45),
+          phase: rand(0, TAU)
+        }));
+      }
+
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.034, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      canvas.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        handleTap();
+      }, { passive: false });
+
+      canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+
+      window.addEventListener('keydown', (event) => {
+        const key = event.key.toLowerCase();
+        const isButton = event.target instanceof Element && event.target.closest('button');
+
+        if ((key === 'p' || event.key === 'Escape') && !isButton) {
+          if (game.state === 'playing') pauseGame();
+          else if (game.state === 'paused') resumeGame();
+          return;
+        }
+
+        if (event.code === 'Space' || event.key === 'Enter') {
+          if (isButton) return;
+          event.preventDefault();
+
+          if (game.state === 'menu') startRun();
+          else if (game.state === 'playing') handleTap();
+          else if (game.state === 'paused') resumeGame();
+          else if (game.state === 'over') startRun();
+        }
+
+        if (game.state === 'upgrade' && ['1', '2', '3'].includes(event.key)) {
+          const card = $('upgradeGrid').children[Number(event.key) - 1];
+          if (card) card.click();
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && game.state === 'playing') pauseGame();
+      });
+
+      $('startBtn').addEventListener('click', startRun);
+      $('retryBtn').addEventListener('click', startRun);
+      $('restartPauseBtn').addEventListener('click', startRun);
+      $('resumeBtn').addEventListener('click', resumeGame);
+      $('pauseBtn').addEventListener('click', pauseGame);
+      $('menuPauseBtn').addEventListener('click', goMenu);
+      $('menuOverBtn').addEventListener('click', goMenu);
+
+      $('muteBtn').addEventListener('click', () => {
+        audio.ensure();
+        save.muted = !save.muted;
+        audio.setMuted(save.muted);
+        updateMuteButton();
+        persistSave();
+      });
+
+      $('paletteRow').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-palette]');
+        if (!button || button.disabled) return;
+        save.selected = button.dataset.palette;
+        persistSave();
+        applyTheme();
+        renderPalettes();
+        resize();
+      });
+
+      $('upgradeGrid').addEventListener('click', (event) => {
+        const card = event.target.closest('[data-upgrade]');
+        if (card) chooseUpgrade(card.dataset.upgrade);
+      });
+
+      window.addEventListener('resize', resize);
+      if ('ResizeObserver' in window) {
+        new ResizeObserver(resize).observe(canvas);
+      }
+
+      applyTheme();
+      renderPalettes();
+      updateMuteButton();
+      $('startBest').textContent = formatNumber(save.best);
+      $('startRuns').textContent = formatNumber(save.runs);
+      $('startBlooms').textContent = formatNumber(save.totalBlooms);
+      resetRun();
+      setState('menu');
+      showOverlay('startScreen');
+      resize();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
